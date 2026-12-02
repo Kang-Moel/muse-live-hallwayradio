@@ -17,13 +17,13 @@
 name: live
 
 on:
-  # Jadwal otomatis harian: 23:00 UTC = 06:00 WIB (GitHub cron selalu UTC).
+  # Jadwal otomatis Hallway: Sen/Sel/Kam/Jum 08:00 UTC = 15:00 WIB (GitHub cron selalu UTC).
   # Run jadwal: broadcast dibuat & di-complete OTOMATIS oleh workflow,
-  # durasi dikunci 180 menit (06:00-09:00 WIB), tanpa estafet.
+  # durasi dikunci 180 menit (15:00-18:00 WIB), tanpa estafet.
   # Matikan jadwal: hapus/komentari blok schedule ini, atau set variable
   # MUSE_LIVE_STOP=true / taruh file state/STOP di Drive.
   schedule:
-    - cron: "0 23 * * *"
+    - cron: "0 8 * * 1,2,4,5"
   workflow_dispatch:
     inputs:
       mode:
@@ -118,7 +118,7 @@ jobs:
           if [ -n "$INPUT_HANDOFF" ]; then
             HANDOFF="$INPUT_HANDOFF"
           elif [ "$EVENT_NAME" = "schedule" ]; then
-            HANDOFF=180   # jadwal harian dikunci 3 jam (06:00-09:00 WIB)
+            HANDOFF=180   # jadwal Hallway dikunci 180 menit (15:00-18:00 WIB)
           else
             HANDOFF="$(get '.handoff_minutes')"; HANDOFF="${HANDOFF:-350}"
           fi
