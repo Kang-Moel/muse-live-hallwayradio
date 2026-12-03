@@ -128,11 +128,14 @@ jobs:
           ROTATE="$(get '.audio_rotate_daily')";           ROTATE="${ROTATE:-false}"
           ROT_OFFSET="$(get '.audio_rotate_offset')"
           case "$ROT_OFFSET" in ''|*[!0-9]*) ROT_OFFSET=0;; esac
+          ROTCTR="$(get '.audio_rotate_counter')";         ROTCTR="${ROTCTR:-false}"
+          ANCHOR="$(get '.audio_rotate_anchor')";          ANCHOR="${ANCHOR:-2026-12-03}"
           W="${RES%x*}"; H="${RES#*x}"
           {
             echo "mode=$MODE"; echo "width=$W"; echo "height=$H"; echo "fps=$FPS"
             echo "vbr=$VBR"; echo "abr=$ABR"; echo "loudnorm=$LOUDNORM"; echo "handoff=$HANDOFF"
             echo "rotate=$ROTATE"; echo "rot_offset=$ROT_OFFSET"
+            echo "rotctr=$ROTCTR"; echo "anchor=$ANCHOR"
           } >> "$GITHUB_OUTPUT"
           echo "Mode=$MODE Resolusi=${W}x${H}@${FPS} VBR=$VBR ABR=$ABR loudnorm=$LOUDNORM handoff=${HANDOFF}m"
 
@@ -305,6 +308,8 @@ jobs:
           HANDOFF: ${{ steps.cfg.outputs.handoff }}
           ROTATE: ${{ steps.cfg.outputs.rotate }}
           ROT_OFFSET: ${{ steps.cfg.outputs.rot_offset }}
+          ROTCTR: ${{ steps.cfg.outputs.rotctr }}
+          ANCHOR: ${{ steps.cfg.outputs.anchor }}
         run: |
           set -uo pipefail
           RTMP="rtmp://a.rtmp.youtube.com/live2/${KEY}"
@@ -347,7 +352,23 @@ jobs:
                 # epoch + 7 jam) memilih audio DAN visual sekaligus — file
                 # terurut nama, jadi pasangan index sama selalu klop
                 # (audio-01 <-> visual-A, audio-02 <-> visual-B, dst.).
-                IDX=$(( ( ($(date +%s) + 25200) / 86400 + ROT_OFFSET ) % ${#AUDLIST[@]} ))
+                if [ "$ROTCTR" = "true" ]; then
+                  # Mode penghitung hari-live: urut ketat per hari live sejak
+                  # tanggal jangkar (audio_rotate_anchor), TANPA menyimpan
+                  # state — dihitung dari kalender hari live Sen/Sel/Kam/Jum
+                  # (weekday 0,1,3,4). Hari live ke-(N+1) -> audio index N.
+                  N="$(ANCHOR="$ANCHOR" python3 -c "
+                  import os, datetime
+                  a = datetime.date.fromisoformat(os.environ['ANCHOR'])
+                  t = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7))).date()
+                  n = sum(1 for i in range(max(0, (t - a).days)) if (a + datetime.timedelta(days=i)).weekday() in (0, 1, 3, 4))
+                  print(n)
+                  ")"
+                  IDX=$(( N % ${#AUDLIST[@]} ))
+                  echo "Rotasi penghitung: hari live ke-$((N + 1)) sejak $ANCHOR -> index $IDX"
+                else
+                  IDX=$(( ( ($(date +%s) + 25200) / 86400 + ROT_OFFSET ) % ${#AUDLIST[@]} ))
+                fi
                 AUDIO="${AUDLIST[$IDX]}"
                 VISUAL="${VISLIST[$(( IDX % ${#VISLIST[@]} ))]}"
                 echo "Rotasi harian: index $IDX -> audio $AUDIO + visual $VISUAL"
